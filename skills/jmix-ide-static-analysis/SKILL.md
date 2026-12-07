@@ -133,4 +133,4 @@ local variable", first read `references/unused-findings.md` in this skill's fold
 - A manual `= :` loader parameter that is neither bound (`:container_*` /
   `:component_*`) nor guarded.
 - `itemsQuery` without `:searchString`; a raw Vaadin `Dialog` in a Jmix view.
-- Changing code because of a finding listed in `references/unused-findings.md` in this skill's folder.
+- Changing code because of a finding listed in `references/unused-findings.md` in this skill's folder, or one that grep, the framework source, or a passing test contradicts.
