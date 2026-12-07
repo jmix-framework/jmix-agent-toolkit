@@ -36,7 +36,9 @@ the folder, so a remaining `lumoImports` does not mean the platform upgrade did 
 Check the current state before changing anything:
 
 ```bash
-grep -rn "@Theme\|@StyleSheet" src/main/java --include='*.java'
+# every module, Java and Kotlin; no hit means the search missed the AppShellConfigurator class
+grep -rn "@Theme\|@StyleSheet" . --include='*.java' --include='*.kt' \
+     --exclude-dir=build --exclude-dir=node_modules
 # The Lumo theme folder belongs at src/main/frontend/themes/<app>/. A project
 # still on the deprecated root-level frontend/themes/ will show up here too:
 find . -name theme.json -not -path '*/generated/*' -not -path '*/node_modules/*' \
@@ -140,13 +142,33 @@ How to confirm the clean depends on the mode. In the default dev-bundle mode the
 the Lumo-era `src/main/bundles/dev.bundle`: Vaadin reuses it, keeps serving Lumo component
 styles, and logs `A development mode bundle build is not needed`. The next start must log
 `... is needed`. With `vaadin.frontend.hotdeploy=true` there is no bundle and that line never
-appears, and a production build rebuilds the bundle anyway; in both cases the log tells you
-nothing, and only the browser checks in **Verify** count.
+appears, and a production build runs `vaadinBuildFrontend` instead; in both cases the log tells
+you nothing, and only the browser checks in **Verify** count.
+
+`vaadinBuildFrontend` does not track the theme folder under `src/main/resources`, so after a
+CSS-only edit an incremental production build skips it and can package stale `.br` / `.gz`
+copies of your stylesheet. After every theme edit, run `clean` (or
+`vaadinBuildFrontend --rerun`) before packaging, then compare the stylesheet served plain and
+compressed:
+
+```bash
+U=http://localhost:8080/themes/<app>-aura/styles.css
+curl -s --compressed "$U" | cmp - <(curl -s "$U") && echo same
+```
 
 ## Step 5 — port your own CSS to Aura tokens
 
-Every `--lumo-*` name is undefined under Aura and fails silently. The two families do not match
-name for name; translate by meaning:
+Every `--lumo-*` name is undefined under Aura and fails silently. Find them all, including
+custom elements under `src/main/frontend`: they can import `@vaadin/vaadin-lumo-styles` and
+use `--lumo-*` in their own styles, and the package still resolves under Aura, so nothing fails.
+
+```bash
+grep -rnE -e '--lumo-|vaadin-lumo-styles' . --include='*.css' --include='*.ts' --include='*.js' \
+     --include='*.java' --include='*.kt' --include='*.xml' \
+     --exclude-dir=build --exclude-dir=node_modules --exclude-dir=generated
+```
+
+The two families do not match name for name; translate by meaning:
 
 | Lumo | Aura |
 |---|---|
@@ -169,18 +191,28 @@ token, so write "text on a coloured fill" by hand. Where you used `--lumo-size-*
 percentage step, define your own token; do not invent an `--aura-` name. The table only
 translates; for what Aura defines and the command to list it, see `jmix-style-ui`.
 
+The accent row is right for reading the colour, not for setting it. Aura re-derives
+`--aura-accent-color` from `--aura-accent-color-light` and `--aura-accent-color-dark` on
+`vaadin-button` and about twenty other components, so an `--aura-accent-color` override on
+`html` never reaches them. To set a brand colour, set those two on `html`, and check the
+`backgroundColor` of a real primary button, not the root value.
+
 Global density comes from two root numbers, not three separate scales, so a Lumo compact
 preset becomes an override of these two:
 
 ```css
-html {
-  --aura-base-font-size: 14;   /* default 14; drives the font-size scale      */
-  --aura-base-size: 16;        /* default 16; drives the gap and padding scales */
+@media not all and (pointer: coarse) {   /* keeps Aura's larger sizing on touch screens */
+  html {
+    --aura-base-font-size: 14;   /* default 14; drives the font-size scale      */
+    --aura-base-size: 16;        /* default 16; drives the gap and padding scales */
+  }
 }
 ```
 
-Aura has no compact preset and no standard compact values: lower the two defaults and check in
-a browser. Unlike Lumo, spacing cannot shrink separately from control sizing.
+Keep the media query: on a coarse pointer Aura raises `--aura-base-size` to 18 in a
+`:where(:root)` rule, which has zero specificity, so a bare `html` rule switches it off. Aura
+has no compact preset and no standard compact values: lower the two defaults and check in a
+browser. Unlike Lumo, spacing cannot shrink separately from control sizing.
 
 ## Step 6 — port the Lumo utility classes
 
@@ -201,8 +233,8 @@ The constants resolve to plain strings, so the class name is often written as a 
 the rendered names too:
 
 ```bash
-# 1. the symbol
-grep -rn "LumoUtility" src/main/java --include='*.java'
+# 1. the symbol, in every module, Java and Kotlin
+grep -rn "LumoUtility" . --include='*.java' --include='*.kt' --exclude-dir=build
 
 # 2. the rendered names, wherever they are written as strings
 UTIL='\b(p|m)[xytrbl]?-(auto|none|xs|s|m|l|xl|[0-9]+)\b|\bgap-[xy]?-?(xs|s|m|l|xl)\b'
@@ -214,8 +246,8 @@ UTIL="$UTIL"'|\btext-(header|body|secondary|tertiary|disabled|primary|error|succ
 UTIL="$UTIL"'|\bfont-(light|normal|medium|semibold|bold)\b|\bbg-[a-z0-9-]+\b'
 UTIL="$UTIL"'|\brounded-(s|m|l|full)\b|\bshadow-(xs|s|m|l|xl)\b|\b[wh]-(full|auto)\b'
 
-grep -rnE "$UTIL" src/main/java src/main/resources \
-     --include='*.java' --include='*.xml'
+grep -rnE "$UTIL" . --include='*.java' --include='*.kt' --include='*.xml' \
+     --exclude-dir=build --exclude-dir=node_modules --exclude-dir=.idea
 ```
 
 The second search is broad on purpose and over-matches: `flex`, `grid` and `hidden` are
@@ -267,8 +299,18 @@ Aura, `contrast` is styled only as `[theme~='badge'][theme~='contrast']`, so
 
 ```bash
 grep -rn "themeNames=" src/main/resources --include='*.xml'
-grep -rn "LUMO_" src/main/java --include='*.java'
+grep -rn "LUMO_" . --include='*.java' --include='*.kt' --exclude-dir=build
 ```
+
+Replace each `LUMO_*` constant with its theme-neutral twin. The strings are the same, so the
+swap changes nothing at runtime; the constants with no twin are the real work:
+
+| `LUMO_*` constant | Theme-neutral constant |
+|---|---|
+| `LUMO_PRIMARY`, `LUMO_TERTIARY`, `LUMO_SMALL`, `LUMO_LARGE` (`ButtonVariant`, `MenuBarVariant`) | `PRIMARY`, `TERTIARY`, `SMALL`, `LARGE` |
+| `LUMO_SUCCESS`, `LUMO_WARNING`, `LUMO_ERROR` (`ButtonVariant`, `NotificationVariant`) | `SUCCESS`, `WARNING`, `ERROR` |
+| `MenuBarVariant.LUMO_END_ALIGNED`, `SplitLayoutVariant.LUMO_SMALL` | `ALIGN_END`, `SMALL` |
+| `LUMO_CONTRAST`, `LUMO_TERTIARY_INLINE`, `LUMO_ICON`, `NotificationVariant.LUMO_PRIMARY`, `MenuBarVariant.LUMO_DROPDOWN_INDICATORS`, `SplitLayoutVariant.LUMO_MINIMAL` | none, and Aura does not style the name: remove it, or restyle in project CSS |
 
 **The class names that the Aura CSS selects on must exist in your descriptors.** The generated
 `main-view.css` styles the header only through the app-layout class:
@@ -351,6 +393,8 @@ clean server log; re-run check 3 there, since its token list differs per page.
 ## Forbidden
 
 - Reading a remaining `lumoImports` as proof that the platform upgrade did not run.
+- Searching only `*.java` under `src/main/java`; the app shell and views can be Kotlin or sit
+  in a submodule.
 - Searching the filesystem for a reference Aura project instead of asking the user.
 - Copying a reference project whose `<app>.css` is no longer the untouched default.
 - Hand-writing the Aura view CSS instead of copying the generated scaffold.
@@ -372,12 +416,18 @@ clean server log; re-run check 3 there, since its token list differs per page.
 - Deleting only `src/main/frontend/generated` instead of running `vaadinClean`.
 - Checking for leftover bundle folders after the app has started.
 - Trusting `A development mode bundle build is not needed` after the switch.
+- Packaging a production build after a theme edit without `clean`; it can keep stale `.br` /
+  `.gz` stylesheets.
 - Leaving `--lumo-*` variables in the project CSS; they are undefined under Aura.
+- Leaving `--lumo-*` names or `@vaadin/vaadin-lumo-styles` imports in custom elements under
+  `src/main/frontend`.
 - Translating a `--lumo-` name to an `--aura-` prefix and assuming it exists.
+- Setting `--aura-accent-color` for a brand colour; set `--aura-accent-color-light` and `-dark`.
 - `--aura-base-radius` as a `border-radius` length; it is a unitless multiplier.
+- Overriding `--aura-base-size` in a bare `html` rule; it switches off Aura's touch sizing.
 - Relying on `contrast` on a button, or on the removed `always-float-label`, `contained`,
   `outlined` variants.
-- Leaving `LUMO_` constants in Java.
+- Leaving `LUMO_` constants in Java or Kotlin code.
 - Leaving a bare `<appLayout>` without `classNames="jmix-main-view-app-layout"`.
 - Calling the migration done on a green compile or `test`; neither renders a page.
 - Hard-coding border and radius numbers in the component test instead of reading them from the

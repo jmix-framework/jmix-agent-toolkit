@@ -4,8 +4,9 @@ Part of `jmix-style-ui`. Read this when the active theme has no suitable token.
 
 Three acceptable options, in this order:
 
-1. **A `--vaadin-*` token from the base-styles layer** — it usually has what
-   the theme's own family lacks; enumerate and verify it the same way.
+1. **A `--vaadin-*` token or component knob** — it usually has what the
+   theme's own family lacks; find a token in the theme stylesheet and a knob in
+   the component's base styles (**Tokens that exist** in `SKILL.md`).
 2. **Define your own custom property or class in the project theme stylesheet**
    and use it — the value lives in one place and survives a theme change.
 3. **Use a literal, theme-neutral value** for a neutral decoration:
