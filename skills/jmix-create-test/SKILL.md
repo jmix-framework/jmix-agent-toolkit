@@ -145,7 +145,8 @@ An entity with `@DeletedDate`/`@DeletedBy` is not removed by `dataManager.remove
 ```java
 dataManager.save(new SaveContext()
         .setHint(PersistenceHints.SOFT_DELETION, false)
-        .removing(entity));
+        .removing(entity)
+        .setDiscardSaved(true));
 ```
 
 ### When the behavior needs a real browser

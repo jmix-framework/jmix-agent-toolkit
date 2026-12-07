@@ -123,7 +123,8 @@ local variable", first read `references/unused-findings.md` in this skill's fold
 - Skipping the mechanical checks, even when an inspection is connected.
 - Checking a sample of files instead of every file, or a completion report
   without a result per file.
-- Discarding the result of `DataManager.save()` — use `saveWithoutReload()`.
+- Discarding the result of `DataManager.save(entity)` — use
+  `saveWithoutReload()`; for a `SaveContext`, `setDiscardSaved(true)`.
 - Setting the default of a required field whose default the requirements define
   in `InitEntityEvent` or only in a view, instead of at the entity layer.
 - A `.java` file without a `package` line, a 0-byte `.java` or `.xml`, or a
