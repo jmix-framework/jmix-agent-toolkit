@@ -31,6 +31,16 @@ SecurityFilterChain actuatorFilterChain(HttpSecurity http) throws Exception {
 ```
 
 Never permit `/actuator/**` as a whole: `loggers` changes log levels, `env` and `heapdump` expose secrets.
+List only the endpoints the task needs in `management.endpoints.web.exposure.include`, never `*`.
+
+An actuator chain that authenticates must require a dedicated monitoring role, for example
+`.hasRole(MonitoringRole.CODE)`. `authenticated()` alone lets in every application user:
+the chain also accepts the Flow UI session. `hasRole` takes the role code: Jmix grants a
+resource role as the authority `ROLE_<code>`.
+
+Never raise `heapdump` access above its default `none`: do not set
+`management.endpoint.heapdump.access` or `management.endpoints.access.default` to
+`read-only` or `unrestricted`.
 
 Check:
 
