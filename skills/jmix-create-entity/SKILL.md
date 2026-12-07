@@ -337,7 +337,8 @@ parent), the save must carry the hint:
 ```java
 dataManager.save(new SaveContext()
         .setHint(PersistenceHints.SOFT_DELETION, false)
-        .saving(entity));
+        .saving(entity)
+        .setDiscardSaved(true));
 ```
 
 ### When the entity has a file attribute
