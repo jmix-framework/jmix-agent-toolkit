@@ -12,14 +12,26 @@ with Liquibase migrations.
 
 Wrong API names and broken descriptors usually come from writing from memory.
 
-1. List the artifacts the task creates or changes, in the order you will
+1. If the project uses Jmix Lint, record its findings now, before your first
+   edit, so that Gate 1 shows only the findings your change adds:
+   ```bash
+   ./gradlew --no-daemon jmixLintBaseline -PjmixLint.baseline=build/agent-lint-baseline.json
+   ```
+   In a composite project, run `jmixLintBaselineAll` instead (see **Gradle
+   tasks in a composite project**). If Gradle says the task is not found in
+   the root project, the project does not use Jmix Lint: skip every Jmix Lint
+   step. If it fails for another reason, such as a compile error, note the
+   error and go on; Gate 1 says how to run Jmix Lint without this baseline.
+   Record it once per task. If you resume a task whose edits are already made,
+   do not record it again.
+2. List the artifacts the task creates or changes, in the order you will
    write them.
-2. Take them one at a time. Just before you write an artifact, look for a
+3. Take them one at a time. Just before you write an artifact, look for a
    working example in the same module that covers the case you write.
-3. No example → read the matching skill in full at this point. Example →
+4. No example → read the matching skill in full at this point. Example →
    follow it and check your change against the skill's **Forbidden** section.
    Do not read the skills for later artifacts before you reach them.
-4. Verify every Jmix/Vaadin class, method, constant, or icon not already used in
+5. Verify every Jmix/Vaadin class, method, constant, or icon not already used in
    `src/` with `jmix-verify-api-symbol`.
 
 Edits to documentation only, or to the text of existing message keys, need none
@@ -31,7 +43,7 @@ that module's own checks instead of the gates.
 
 - New project with Jmix CLI: `jmix-create-project`
 - Verify a Jmix/Vaadin API: `jmix-verify-api-symbol`
-- Static checks / inspections: `jmix-ide-static-analysis`
+- Static checks / inspections / Jmix Lint: `jmix-ide-static-analysis`
 - Tests (Gate 2) failures, render walk: `jmix-verify-bootrun`
 - Persistent entity: `jmix-create-entity`
 - Enum used by an entity: `jmix-create-enum`
@@ -87,7 +99,8 @@ A task is not done when the code compiles. Run the gates in order and show the
 evidence for each.
 
 1. **Gate 1 — API and static checks.** Read `jmix-ide-static-analysis` once per
-   session, then check every file you created or changed.
+   session, then check every file you created or changed. If the project uses
+   Jmix Lint, run it here, after your last edit, as that skill describes.
 2. **Gate 2 — tests pass.** Run `./gradlew --no-daemon test` (in a composite
    project, see **Gradle tasks in a composite project** below). It passes
    only with `BUILD SUCCESSFUL` and no failed tests. If it fails, read
@@ -111,6 +124,10 @@ each module that has `src/main/java` or `src/main/kotlin` (for `compileJava`),
 or `src/test/java` or `src/test/kotlin` (for `test`): the module directory with
 `/` replaced by `:`. For example, for `products/products` and `sales`, run
 `./gradlew --no-daemon :products:products:test :sales:test`.
+
+Jmix Lint is the exception: run its root tasks from the root directory without
+module paths. They check every included build. Use `jmixLintBaselineAll`
+instead of `jmixLintBaseline`, and `jmixLintAll` instead of `jmixLint --continue`.
 
 ## Writing files
 
