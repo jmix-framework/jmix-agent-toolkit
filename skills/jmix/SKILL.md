@@ -107,12 +107,30 @@ or field how you verified it. "BUILD SUCCESSFUL, all done" is not a report.
 
 ### Gradle tasks in a composite project
 
-If the root `settings.gradle` has `includeBuild` lines, the root project has no
-`compileJava` or `test` task. Run them from the root directory with the path of
-each module that has `src/main/java` or `src/main/kotlin` (for `compileJava`),
-or `src/test/java` or `src/test/kotlin` (for `test`): the module directory with
-`/` replaced by `:`. For example, for `products/products` and `sales`, run
-`./gradlew --no-daemon :products:products:test :sales:test`.
+If the root `settings.gradle` has `includeBuild` lines and the root
+`build.gradle` does not apply the `java` plugin, the root project has no
+`compileJava` or `test` task. A Jmix composite project is such a build: its
+root `build.gradle` has `ext.jmixCompositeProjectRoot = true`. Run the tasks
+from the root directory
+in each module that has `src/main/java` or `src/main/kotlin` (for
+`compileJava`), or `src/test/java` or `src/test/kotlin` (for `test`), as
+`:<build>:<project>:<task>`:
+
+- `<build>` is the last segment of the `includeBuild` path, or the `name` set
+  in its `includeBuild(...) { name = ... }` block. Neither the directories
+  above it nor the build's `rootProject.name` count.
+- `<project>` is the module's path in the included build's own
+  `settings.gradle` (`include 'products-starter'` gives `:products-starter`).
+  Leave it out for the included build's root project.
+
+For example, for `includeBuild 'products'` whose `settings.gradle` has
+`include 'products'`, and `includeBuild 'demo/sales'` with a single-module
+build, run `./gradlew --no-daemon :products:products:test :sales:test`. When
+unsure, `./gradlew -q :<build>:projects` lists the project paths of a build.
+
+When the root `build.gradle` applies `java`, for example in a regular project
+that includes a `build-logic` build, the root project keeps its own
+`compileJava` and `test`: run them as usual.
 
 ## Writing files
 
