@@ -17,13 +17,16 @@ Wrong API names and broken descriptors usually come from writing from memory.
    ```bash
    ./gradlew --no-daemon jmixLintBaseline -PjmixLint.baseline=build/agent-lint-baseline.json
    ```
-   In a composite project, run `jmixLintBaselineAll` instead (see **Gradle
-   tasks in a composite project**). If Gradle says the task is not found in
-   the root project, the project does not use Jmix Lint: skip every Jmix Lint
-   step. If it fails for another reason, such as a compile error, note the
-   error and go on; Gate 1 says how to run Jmix Lint without this baseline.
-   Record it once per task. If you resume a task whose edits are already made,
-   do not record it again.
+   In a project with several modules (the root `settings.gradle` has
+   `include` or `includeBuild` lines), run `jmixLintBaselineAll` instead, from
+   the root directory. If Gradle says `jmixLintBaselineAll` is not found but
+   names `jmixLintBaseline` as a candidate, the project has one module: run
+   `jmixLintBaseline`. If Gradle says the task is not found in the root project
+   otherwise, the project does not use Jmix Lint: skip every Jmix Lint step.
+   If it fails for another reason, such as a compile error, note the error and
+   go on; Gate 1 says how to run Jmix Lint without this baseline. Record it
+   once per task. If you resume a task whose edits are already made, do not
+   record it again.
 2. List the artifacts the task creates or changes, in the order you will
    write them.
 3. Take them one at a time. Just before you write an artifact, look for a
@@ -125,9 +128,9 @@ or `src/test/java` or `src/test/kotlin` (for `test`): the module directory with
 `/` replaced by `:`. For example, for `products/products` and `sales`, run
 `./gradlew --no-daemon :products:products:test :sales:test`.
 
-Jmix Lint is the exception: run its root tasks from the root directory without
-module paths. They check every included build. Use `jmixLintBaselineAll`
-instead of `jmixLintBaseline`, and `jmixLintAll` instead of `jmixLint --continue`.
+Jmix Lint is the exception: run its root tasks, `jmixLintBaselineAll` and
+`jmixLintAll`, from the root directory without module paths. They check every
+included build.
 
 ## Writing files
 

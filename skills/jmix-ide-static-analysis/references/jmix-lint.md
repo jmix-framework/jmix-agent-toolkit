@@ -13,17 +13,18 @@ names a view you renamed, a view bound to an attribute you removed.
 After your last edit, from the project directory:
 
 ```bash
-./gradlew --no-daemon jmixLint --continue -PjmixLint.baseline=build/agent-lint-baseline.json -PjmixLint.failOnSeverity=WARNING -PjmixLint.ignoreFailures=false
+./gradlew --no-daemon jmixLint -PjmixLint.baseline=build/agent-lint-baseline.json -PjmixLint.failOnSeverity=WARNING -PjmixLint.ignoreFailures=false
 ```
 
-In a composite project, from the root directory, with `jmixLintAll` instead of
-`jmixLint --continue`:
+In a project with several modules (the root `settings.gradle` has `include` or
+`includeBuild` lines), from the root directory, with `jmixLintAll` instead of
+`jmixLint`. It checks every module, those of included builds too:
 
 ```bash
 ./gradlew --no-daemon jmixLintAll -PjmixLint.baseline=build/agent-lint-baseline.json -PjmixLint.failOnSeverity=WARNING -PjmixLint.ignoreFailures=false
 ```
 
-- `jmixLint` compiles first. A compile error stops it: fix that first.
+- It compiles first. A compile error stops it: fix that first.
 - `-PjmixLint.baseline=...` is the file you recorded before your first edit.
   Findings it records were there before you; they are not printed.
 - `-PjmixLint.failOnSeverity=WARNING`: the build fails on new findings of
@@ -55,8 +56,8 @@ src/main/java/com/company/view/UserDetailView.java:104:18: ERROR [JmixInvalidIns
   element. Fix the one you added; it may be reported at the line of the old
   one.
 - `Jmix Lint: N more findings not printed`: read all of them in the report the
-  line names, `build/reports/jmix-lint/jmix-lint.json` of the module (in a
-  composite, `build/reports/jmix-lint-all/jmix-lint.json` at the root). Its
+  line names, `build/reports/jmix-lint/jmix-lint.json` of the project (with
+  `jmixLintAll`, `build/reports/jmix-lint-all/jmix-lint.json` at the root). Its
   `findings` are the new ones, each with `file`, `line`, `ruleId`, `message`
   and `hint`.
 - The summary line, such as `Jmix Lint: 67 rules, 0 errors, 2 warnings, 0
@@ -90,9 +91,11 @@ findings you did not check against a baseline.
 ## When it can't run
 
 - `Task 'jmixLint' is ambiguous in root project ... Candidates are:
-  'jmixLintAll', ...`: you are at the root of a composite project. Run the
-  composite command above.
-- In a composite, `Task with name 'jmixLintAnalyzeAll' not found in project
+  'jmixLintAll', ...`: the project has several modules. Run the `jmixLintAll`
+  command above.
+- `Task 'jmixLintAll' not found in root project`: the project has one module.
+  Run the `jmixLint` command above.
+- In a composite, `Task with name 'jmixLintAnalyzeBuild' not found in project
   ':<build>'`: an included build doesn't apply Jmix Lint. Do not change the
   build files. Report Jmix Lint as unavailable and quote the error.
 - `Jmix Lint <version> analyzed ..., but this build has Jmix Lint <version>`:
