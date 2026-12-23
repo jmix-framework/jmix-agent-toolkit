@@ -40,14 +40,14 @@ In a project with several modules (the root `settings.gradle` has `include` or
 Each finding is one line, often with a hint under it:
 
 ```
-src/main/java/com/company/view/UserDetailView.java:104:18: ERROR [JmixInvalidInstalledDelegate] Unable to find installation point for delegate
-    Hint: Did you mean `validator`? Valid subjects of `io.jmix.flowui.component.textfield.JmixPasswordField`: `statusChangeHandler`, `validator`.
+/home/dev/company/src/main/java/com/company/view/UserDetailView.java:104:18: ERROR [JmixInvalidInstalledDelegate] Unable to find installation point for delegate
+    Hint: Did you mean validator? Valid subjects of io.jmix.flowui.component.textfield.JmixPasswordField: statusChangeHandler, validator.
 ```
 
-- File, line, column, severity, rule ID, message. The `Hint:` line says what
-  the fix needs: the valid values, a full class name, a message key and the
-  file to add it to. When it lists valid values, use one of them; do not
-  invent another.
+- File (its absolute path), line, column, severity, rule ID, message. The
+  `Hint:` line says what the fix needs: the valid values, a full class name, a
+  message key and the file to add it to. When it lists valid values, use one
+  of them; do not invent another.
 - Every printed finding is new since your baseline: your change caused it,
   whatever file it is in. Fix it in the code you wrote, or in the code your
   change broke.
@@ -56,7 +56,7 @@ src/main/java/com/company/view/UserDetailView.java:104:18: ERROR [JmixInvalidIns
   element. Fix the one you added; it may be reported at the line of the old
   one.
 - `Jmix Lint: N more findings not printed`: read all of them in the report the
-  line names, `build/reports/jmix-lint/jmix-lint.json` of the project (with
+  summary line names, `build/reports/jmix-lint/jmix-lint.json` of the project (with
   `jmixLintAll`, `build/reports/jmix-lint-all/jmix-lint.json` at the root). Its
   `findings` are the new ones, each with `file`, `line`, `ruleId`, `message`
   and `hint`.
