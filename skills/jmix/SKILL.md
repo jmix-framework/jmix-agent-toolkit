@@ -105,7 +105,14 @@ evidence for each.
 
 1. **Gate 1 — API and static checks.** Read `jmix-ide-static-analysis` once per
    session, then check every file you created or changed. If the project uses
-   Jmix Lint, run it here, after your last edit, as that skill describes.
+   Jmix Lint, run it here, after your last edit, with all three flags:
+   ```bash
+   ./gradlew --no-daemon jmixLint -PjmixLint.baseline=build/agent-lint-baseline.json -PjmixLint.failOnSeverity=WARNING -PjmixLint.ignoreFailures=false
+   ```
+   (`jmixLintAll` from the root directory in a project with several modules).
+   Without the last two flags, new warnings don't fail it. It passes only with
+   `BUILD SUCCESSFUL`. How to read its findings, and what to do when it fails
+   or can't run: `references/jmix-lint.md` of `jmix-ide-static-analysis`.
 2. **Gate 2 — tests pass.** Run `./gradlew --no-daemon test` (in a composite
    project, see **Gradle tasks in a composite project** below). It passes
    only with `BUILD SUCCESSFUL` and no failed tests. If it fails, read
