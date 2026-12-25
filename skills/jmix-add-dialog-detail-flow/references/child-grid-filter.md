@@ -1,55 +1,30 @@
 # Child grid filtered by the master grid selection
 
-Part of `jmix-add-dialog-detail-flow`. Read this when a child grid is filtered by the master grid selection.
+Part of `jmix-add-dialog-detail-flow`. Read this when a child grid shows the rows of the selected master row, or you add a selection listener to the master grid.
 
-Prefer binding to the selected master container:
+Bind the child loader to the master container. The selected row is the container's current item, and `<dataLoadCoordinator auto="true"/>` reloads the child loader on every selection change and clears it when nothing is selected:
 
 ```xml
 <loader id="orderLinesDl" readOnly="true">
-    <query><![CDATA[
-        select e from OrderLine e
-        where e.order = :container_ordersDc
-        order by e.createdDate desc
-    ]]></query>
+    <query><![CDATA[select e from OrderLine e where e.order = :container_ordersDc]]></query>
 </loader>
 ```
 
-The container parameter itself is the selected item. Do not append `.selected`; never write:
+The parameter is the item itself. Never append `.selected`: `:container_ordersDc.selected` throws `DevelopmentException: Parameter 'container_ordersDc' is not used in the query` at the first selection.
 
-```xml
-where e.order = :container_ordersDc.selected
-```
-
-A `:container_<DcId>` parameter is bound automatically and may stay under `<dataLoadCoordinator auto="true"/>`. A manual parameter (not `:container_*` / `:component_*`, for example `:param`) is not: a loader that runs with it unset (under `auto="true"`, or `load()` before `setParameter`) throws an `IllegalStateException` at view open about the missing query parameter. Keep such a loader out of the coordinator and load it from the selection handler:
-
-```xml
-<facets>
-    <!-- coordinator lists only auto-safe loaders; the manual-param loader is NOT here -->
-    <dataLoadCoordinator auto="true"/>
-</facets>
-```
-
-When passing an entity manually, compare the entity-valued property to the entity parameter:
-
-```xml
-where e.order = :param
-```
-
-When passing only an id manually, compare to the id field:
-
-```xml
-where e.order.id = :paramId
-```
-
-Never call `load()` after removing a required manual parameter. Bind to the selected master container, skip loading until a master is selected, or clear the child container when no master is selected:
+The coordinator never loads a loader whose query has only a manual parameter (`:order`, not `:container_*` / `:component_*`): load it from the selection listener. Compare the entity-valued property to the entity (`e.order = :order`; a UUID value throws `IllegalArgumentException`) or the id to the id (`e.order.id = :orderId`). `load()` with the parameter unset or removed throws `IllegalStateException: Query argument order not found ...`, so clear the container when nothing is selected:
 
 ```java
-Order order = ordersDataGrid.getSingleSelectedItem();
-if (order == null) {
-    orderLinesDc.getMutableItems().clear();
-    return;
+@Install(to = "ordersDataGrid", subject = "selectionListener")
+private void ordersDataGridSelectionListener(final SelectionEvent<DataGrid<Order>, Order> event) {
+    Order order = ordersDataGrid.getSingleSelectedItem();
+    if (order == null) {
+        orderLinesDc.getMutableItems().clear();
+        return;
+    }
+    orderLinesDl.setParameter("order", order);
+    orderLinesDl.load();
 }
-
-orderLinesDl.setParameter("order", order);
-orderLinesDl.load();
 ```
+
+The installed selection listener takes the `SelectionEvent` (`com.vaadin.flow.data.selection.SelectionEvent`); a no-argument method throws `UnsupportedOperationException: InstalledProxyHandler does not support method ...` at the first selection.

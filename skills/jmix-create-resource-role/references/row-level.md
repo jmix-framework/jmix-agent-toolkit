@@ -2,25 +2,12 @@
 
 Part of `jmix-create-resource-role`. Read this when the requirement limits which rows a user can see or change.
 
-Wording such as "own records", "only in status X", "own department". A resource
-role grants what the user can do; a row-level role restricts which rows. Put row
-rules in a separate interface annotated with `@RowLevelRole`.
-
-- `@JpqlRowLevelPolicy(entityClass = ..., where = "...")` filters in the database.
-  Use `{E}` as the entity alias and `:current_user_*` parameters (for example
-  `:current_user_username`).
-- `@PredicateRowLevelPolicy(entityClass = ..., actions = {...})` filters in
-  memory; the method returns a `RowLevelPredicate` / `RowLevelBiPredicate`. Use it
-  for logic JPQL cannot express and for non-read operations.
-
-```java
-@RowLevelRole(name = "Own Orders Only", code = "app_OwnOrdersOnly")
-public interface OwnOrdersOnlyRole {
-    @JpqlRowLevelPolicy(entityClass = Order.class,
-            where = "{E}.createdBy = :current_user_username")
-    void orderPolicy();
-}
-```
+A resource role grants what the user can do; a row-level role restricts which
+rows. Put row rules in a separate interface annotated with `@RowLevelRole`:
+`@JpqlRowLevelPolicy` (a `where` on `{E}`, with `:current_user_*` parameters)
+filters reads in the database; `@PredicateRowLevelPolicy` checks loaded entities
+in memory and covers CREATE, UPDATE and DELETE. Syntax and examples: jmix-docs,
+Security > Row-level Roles.
 
 **Row-level policies are joined with AND** — JPQL conditions and predicates alike,
 across all the user's row-level roles. A user with both "own orders" and
@@ -28,8 +15,8 @@ across all the user's row-level roles. A user with both "own orders" and
 role whose condition contains the `or`; check seed role assignments too.
 
 A JPQL policy affects only the root entity of a loaded graph. If the entity is
-also loaded as a collection inside another entity's graph, define both a
-`@JpqlRowLevelPolicy` and a `@PredicateRowLevelPolicy` for it.
+also loaded as a collection inside another entity's graph, also define a
+`@PredicateRowLevelPolicy` for it.
 
 An UPDATE predicate is checked against two states of the entity.
 `StandardDetailView` and the list `EditAction` check the entity as loaded, to
