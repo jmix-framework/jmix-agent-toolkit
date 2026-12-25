@@ -5,19 +5,27 @@ description: Create or change reusable Jmix Flow UI fragments, embedded fragment
 
 # Create Fragment
 
-Use this skill when UI code should be reusable inside one or more views or fragments.
+Use this skill when UI should be reusable inside one or more views or fragments; keep one-off layout inside the view.
 
 ## Steps
 
-1. Confirm the UI is reusable enough to justify a fragment; keep one-off layout inside the view.
-2. Create a fragment controller in the relevant `view/...` package. It extends `Fragment<RootComponentType>` and has `@FragmentDescriptor("fragment-file.xml")`.
-3. Create the XML descriptor with the fragment namespace and a required `<content>` root. The root component inside `<content>` must match the controller generic type.
-4. Add `<data>` only for data the fragment owns. If the fragment shows or edits the host view's entity or container, first read `references/host-data.md` in this skill's folder.
-5. Load the fragment's own loaders with `getFragmentData().loadAll()` in a `ReadyEvent` handler. If the fragment needs automatic loading, saved settings, URL query parameters, or a timer, first read `references/facets.md` in this skill's folder.
-6. Pass parameters through public setters; set them in XML `<properties>`, or call the setters before adding the fragment.
-7. Add message keys for user-visible labels, captions, and action text.
-8. If a grid or list cell needs the fragment, read **When a grid or list cell renders a fragment** below.
-9. Run the checks in **Verify** below.
+1. Create the controller in the relevant `view/...` package. It extends `Fragment<RootComponentType>` and has `@FragmentDescriptor("fragment-file.xml")`.
+2. Create the descriptor with the fragment namespace and a required `<content>` holding one root component of the controller's generic type (`<vbox>` = `VerticalLayout`, `<hbox>` = `HorizontalLayout`, `<formLayout>` = `FormLayout`).
+3. Add `<data>` only for data the fragment owns. For the host view's entity or containers, read **Host data** below.
+4. Decide where the fragment loads its data with **Lifecycle** below. For automatic loading, saved settings, URL query parameters, or a timer, read **Facets** below.
+5. Pass parameters through public setters: XML `<properties>` on a declared fragment, a direct call on one created in code.
+6. Add message keys for user-visible labels, captions, and action text.
+7. Inside the fragment, inject its components with `@ViewComponent` or use `getInnerComponent(id)`. From the host, call the fragment's public methods: its inner components have fragment-scoped ids, so the host cannot find them by id.
+8. For a grid column or `virtualList` item, use a fragment renderer: a controller extending `FragmentRenderer<Root, Entity>` with `@RendererItemContainer("itemDc")`, declared with `<fragmentRenderer class="..."/>`. Keep it read-only.
+9. The views that embed the fragment count as changed for the `jmix` gates: fragment wiring errors appear only when the host view opens.
+
+## Lifecycle
+
+The fragment's `ReadyEvent` fires before host code can pass it anything: for a fragment declared in the host XML, before the host's `InitEvent`; for `fragments.create(...)`, inside that call. Only XML `<properties>` are applied by then.
+
+- A loader without parameters: `getFragmentData().loadAll()` in `ReadyEvent`, or `fragmentDataLoadCoordinator` (see **Facets**).
+- A loader that needs a value from the host (the edited entity, the selected row): set the parameter and call `load()` in the setter, and have the host call the setter whenever the value changes.
+- `@Subscribe(target = Target.HOST_CONTROLLER)` receives a host `InitEvent`, `BeforeShowEvent` or `ReadyEvent` only if the fragment exists before that event fires.
 
 ## Controller Template
 
@@ -31,7 +39,7 @@ import io.jmix.flowui.view.Subscribe;
 public class CustomerSummaryFragment extends Fragment<VerticalLayout> {
     @Subscribe
     public void onReady(final ReadyEvent event) {
-        getFragmentData().loadAll();
+        getFragmentData().loadAll(); // only loaders without host-supplied parameters
     }
 }
 ```
@@ -62,49 +70,38 @@ public class CustomerSummaryFragment extends Fragment<VerticalLayout> {
 
 ## Embedding
 
-Declarative embedding:
-
 ```xml
 <fragment id="customerSummaryFragment"
           class="com.company.app.view.customer.CustomerSummaryFragment"/>
 ```
 
-Programmatic embedding:
-
 ```java
 CustomerSummaryFragment fragment =
-        fragments.create(this, CustomerSummaryFragment.class);
+        fragments.create(this, CustomerSummaryFragment.class, "customerSummaryFragment");
 targetLayout.add(fragment);
 ```
 
-If the fragment subscribes to host events, create and add it before that host event fires.
+## Host data
 
-## Verify
+Mark host-owned containers and loaders `provided="true"` (other attributes are ignored); the host view or enclosing fragment declares a data component with the same id and loads it.
 
-Fragment wiring errors compile and then throw `GuiDevelopmentException` (or a load failure) when the host view opens: an XML root that does not match the `Fragment<...>` generic type, a `provided="true"` container with no matching host id, or a view facet name inside the fragment (`dataLoadCoordinator` instead of `fragmentDataLoadCoordinator`).
+```xml
+<instance id="customerDc" class="com.company.app.entity.Customer" provided="true"/>
+```
 
-1. **API symbols.** Before you type them, check that `Fragment`, `@FragmentDescriptor`, the `Fragments.create(...)` overload you use, and the fragment facet names (`fragmentDataLoadCoordinator`, not `dataLoadCoordinator`; `fragmentSettings`, not `settings`) exist in this project. Copy them from an existing fragment in `src/`, or confirm them with `jmix-verify-api-symbol`.
-2. **Static inspection (Gate 1).** Run `jmix-ide-static-analysis` (get_file_problems) on the fragment descriptor and the host view. The Jmix XSD-aware inspection flags what the compiler ignores: a view facet name used in a fragment, an unknown component, or a `provided` container with no host counterpart.
-3. **Open the host (Gate 2).** Compile the host and fragment together, then run the test or view that embeds the fragment; root-type and provided-data mismatches show only when the host initializes.
+## Facets
+
+A fragment's `<facets>` takes `fragmentDataLoadCoordinator`, `fragmentSettings`, `urlQueryParameters` and `timer`, not the view names.
+
+- `fragmentDataLoadCoordinator auto="true"` loads the fragment's loaders on the host's `BeforeShowEvent`, and those with `:component_`/`:container_` parameters when that value changes. It never loads a loader whose parameter is set from code. Do not also call `loadAll()` for its loaders.
+- Saved settings of the fragment's components (grid columns, filters) need `fragmentSettings` in the fragment: the host view's `settings` facet does not reach them.
+- `fragmentSettings` and `urlQueryParameters` need an `id` on the embedded fragment instance.
 
 ## Forbidden
 
-- Fragment controller without matching XML descriptor.
-- A fragment descriptor without the `<content>` root.
-- Calling a fragment's parameter setters after the fragment is added to the host.
-- XML root component different from `Fragment<...>` generic type.
-- One-off view layout extracted into a fragment without reuse or isolation benefit.
-- `provided="true"` without a same-id host data component.
-- The view facet names `dataLoadCoordinator` / `settings` inside a fragment; use `fragmentDataLoadCoordinator` / `fragmentSettings` (Jmix 2.8+).
-- `urlQueryParameters` entries referencing components that are not declared in the fragment.
-- Fragment API symbols or facet names typed without checking them in `src/` or with `jmix-verify-api-symbol`.
-- Creating or adding a fragment that subscribes to host events after that host event has fired.
-- Hardcoded user-visible labels.
-- Using `UiComponentUtils` to find inner fragment components by Vaadin ids.
-
-## Special cases
-
-### When a grid or list cell renders a fragment
-
-- Use a fragment renderer only when the cell needs reusable UI more complex than a simple renderer.
-- Keep renderer fragments read-only unless the workflow explicitly supports editing from the cell.
+- `Fragment<X>` whose `X` differs from the `<content>` root: `GuiDevelopmentException` "content type and XML content type don't match" when the host opens. Use the class the root element creates.
+- `dataLoadCoordinator` or `settings` in a fragment's `<facets>`: `ClassCastException` (fragment cannot be cast to `View`) when the host opens. Use `fragmentDataLoadCoordinator` / `fragmentSettings`.
+- `fragmentSettings` or `urlQueryParameters` in a fragment embedded without an `id`: `IllegalStateException` when the host opens. Set `id` on `<fragment>` or pass it to `fragments.create(this, X.class, "id")`.
+- Loading a loader with a host-supplied parameter in the fragment's `ReadyEvent`: `IllegalStateException: Query argument … not found`, the host view does not open. Load it in the setter (**Lifecycle**).
+- That loader under `fragmentDataLoadCoordinator auto="true"` only: it never loads, the fragment stays empty. Load it in the setter.
+- `provided="true"` without a same-id data component in the host: `IllegalArgumentException: Container '…' not found` when the host opens.

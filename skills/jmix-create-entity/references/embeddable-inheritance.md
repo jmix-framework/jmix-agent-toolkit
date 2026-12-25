@@ -2,9 +2,9 @@
 
 Part of `jmix-create-entity`. Read this when the entity is `@Embeddable` or uses JPA inheritance.
 
-- `@Embeddable` value objects (still annotated `@JmixEntity`) are supported, as are JPA
-  inheritance strategies (`@Inheritance` with `JOINED`, `SINGLE_TABLE`, or
-  `TABLE_PER_CLASS`).
+- `@Embeddable` value objects (still annotated `@JmixEntity`) are supported, as are the JPA
+  inheritance strategies `JOINED` and `SINGLE_TABLE`. `TABLE_PER_CLASS` is not fully supported
+  by Jmix and not recommended; do not choose it.
 - For `SINGLE_TABLE`, an abstract base class is normal and carries no `@DiscriminatorValue`
   of its own: it is never instantiated, so there is no row to discriminate. Only the
   concrete subclasses need one. (The published examples usually show a concrete base that

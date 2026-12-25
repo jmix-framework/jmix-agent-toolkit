@@ -48,8 +48,8 @@ search against the same target files and folders.
 
 ## Where the styling belongs — in this order
 
-**1. A CSS rule in the project theme + `classNames` — preferred.** Reusable,
-inspectable, and it keeps look-and-feel values out of Java:
+**1. A CSS rule in the project theme + `classNames` — preferred.** It keeps
+look-and-feel values out of Javaand in one place:
 
 ```css
 /* src/main/frontend/themes/<app-theme>/<view>.css */
@@ -182,11 +182,13 @@ Jmix Lumo may add its own small layer of custom properties such as
 `--jmix-lumo-warning-background-color`. Treat these exactly like any other
 token: if the stylesheet does not define it, do not use it.
 
-If the active theme has no suitable token, first read `references/no-suitable-token.md` in this skill's folder.
+No suitable token in the active theme: use a `--vaadin-*` core token, define your
+own custom property in the project stylesheet, or a literal neutral value
+(`rgba(128, 128, 128, 0.3)`).
 
-When you rely on a token for something essential (a link's affordance, a status
-color), add a theme-independent fallback too, e.g. `text-decoration: underline`
-next to the accent color.
+When a token carries something essential (a link's affordance, a status color),
+add a theme-independent cue too, e.g. `text-decoration: underline` next to the
+accent color.
 
 If a component paints to a `<canvas>` or passes color options directly to a
 JavaScript drawing API (some charts and diagrams), first read `references/drawing-api-colors.md` in this skill's folder.
@@ -211,9 +213,8 @@ exception, no warning, and nothing in the log.
 
 ## Verify — the computed style, in a browser
 
-The declaration looks the same whether the property resolves or not, so reading
-the Java or the CSS proves nothing. Open the view with a browser tool (Gate 3 in
-`jmix-verify-bootrun`) and read the computed value:
+Reading the Java or the CSS proves nothing, and compile and `test` never render.
+With a browser tool (Gate 3 in `jmix-verify-bootrun`), read the computed value:
 
 ```js
 getComputedStyle(document.querySelector('#statusLabel')).color
