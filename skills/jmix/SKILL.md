@@ -51,8 +51,7 @@ that module's own checks instead of the gates.
 - DTO / non-persistent UI-bound model: `jmix-create-dto-entity`
 - Reusable Flow UI fragment: `jmix-create-fragment`
 - Styling, theme tokens (`--aura-*`, `--lumo-*`), CSS classes: `jmix-style-ui`
-- Moving a project upgraded from Jmix 2.x off Lumo onto Aura: `jmix-migrate-theme-to-aura`
-- Main view still on the Jmix 2.x structure after that port (no user menu, empty initial layout, logo 403): `jmix-setup-main-view`
+- Finishing a project upgraded from Jmix 2.x (Lumo → Aura, main view structure, `/public/**` assets): `jmix-migrate-2x-project`
 
 A new persistent entity needs an entity, a changelog, a resource role, and
 message keys. A user-facing one also needs a list and/or detail view, a menu

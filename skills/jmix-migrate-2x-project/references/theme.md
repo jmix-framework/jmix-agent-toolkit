@@ -1,18 +1,11 @@
----
-name: jmix-migrate-theme-to-aura
-description: Use to switch a project upgraded from Jmix 2.x from the Lumo theme to Aura, including Lumo utility classes. The Studio 2.x→3.x migration keeps Lumo, so this is a separate manual task.
-disable-model-invocation: true
----
+# Area 1 — theme: Lumo to Aura
 
-# Migrate a Jmix 2.x project's theme to Aura
-
-Applies after Studio's platform upgrade to Jmix 3.x, when the project should use Aura instead
-of Lumo.
+Part of `jmix-migrate-2x-project`. Read this when the project should switch from Lumo to Aura.
+The reference project and the verification pass are defined in the skill's `SKILL.md`.
 
 ## Step 0 — know what the upgrade did and did not do
 
-Studio's automatic migration updates the BOM, the Gradle plugin and wrapper, dependencies, and
-some configuration. For theming it changes three places:
+For theming, Studio's automatic migration changes three places:
 
 ```diff
   // <App>Application.java
@@ -46,16 +39,11 @@ cat src/main/resources/vaadin-featureflags.properties 2>/dev/null
 
 Note the theme folder path: Step 3 deletes it, and `@Theme(value = "<app>")` names it.
 
-## Step 1 — take the scaffold from a real Aura project, do not hand-write it
+## Step 1 — copy the theme folder from the reference project
 
-**Ask the user for a reference Aura project**: the path to one they have, or a throwaway Jmix 3
-project created in Studio with **Aura**. Do not search the filesystem for one. Use it only if
-its `<app>.css` is still the untouched `/* Define your styles here */`; otherwise you inherit
-someone's project CSS.
-
-Copy its theme folder. The generated Aura CSS has app-layout insets and radii, surface
-gradients, the user-menu grid and the initial layout; porting the Lumo files by hand gives none
-of it.
+Copy the reference project's theme folder; do not hand-write it. The generated Aura CSS has
+app-layout insets and radii, surface gradients, the user-menu grid and the initial layout;
+porting the Lumo files by hand gives none of it.
 
 ```
 src/main/resources/META-INF/resources/themes/<app>-aura/
@@ -116,7 +104,7 @@ under Aura the result is a half-styled UI that is easy to miss:
 - `window.Vaadin.featureFlags.themeComponentStyles` reads `true` in the console
 
 Do not treat `--_lumo-vaadin-*-inject` rules in `document.adoptedStyleSheets` as the symptom;
-see **Verify**.
+see **Anonymous checks**.
 
 ## Step 4 — clean the frontend bundle (mandatory, and easy to skip)
 
@@ -141,7 +129,7 @@ the Lumo-era `src/main/bundles/dev.bundle`: Vaadin reuses it, keeps serving Lumo
 styles, and logs `A development mode bundle build is not needed`. The next start must log
 `... is needed`. With `vaadin.frontend.hotdeploy=true` there is no bundle and that line never
 appears, and a production build rebuilds the bundle anyway; in both cases the log tells you
-nothing, and only the browser checks in **Verify** count.
+nothing, and only the browser checks count.
 
 ## Step 5 — port your own CSS to Aura tokens
 
@@ -256,9 +244,7 @@ project uses: re-creating Lumo's full utility sheet brings back the problem the 
 should end. Where you edit the component anyway, prefer Flow's layout API
 (`setFlexDirection`, `setAlignItems`, `setPadding`).
 
-Check the result in the browser (**Verify**, check 4), not in the build.
-
-## Step 7 — audit theme variants and view class names
+## Step 7 — audit theme variants
 
 **Variants are theme-specific and compile either way.** Jmix 3.0 removed
 `always-float-label`, `contained`, `outlined`; support now depends on the active theme. Under
@@ -270,32 +256,10 @@ grep -rn "themeNames=" src/main/resources --include='*.xml'
 grep -rn "LUMO_" src/main/java --include='*.java'
 ```
 
-**The class names that the Aura CSS selects on must exist in your descriptors.** The generated
-`main-view.css` styles the header only through the app-layout class:
+The class names the Aura view CSS selects on (`jmix-main-view-app-layout`, the user menu, the
+initial layout) belong to the main view descriptor: `references/main-view.md`.
 
-```css
-vaadin-app-layout.jmix-main-view-app-layout:not([primary-section='navbar']) .jmix-main-view-header { … }
-```
-
-A 2.x `main-view.xml` has a bare `<appLayout>`. Without the class every header rule silently
-does nothing (no surface, border, radius or padding), and the drawer toggle floats on the page
-background:
-
-```xml
-<appLayout classNames="jmix-main-view-app-layout">
-```
-
-Diff your `main-view.xml` against the fresh project's. These rules are for the drawer-based
-MainView; with the horizontal menu, the CSS selects on the `jmix-main-view-top-menu-*` classes
-in `main-view-top-menu.css` instead.
-
-`<listMenu themeNames="toggle-reverse"/>` moves the menu toggles to the trailing edge. It is
-only cosmetic; use it only if you want that look.
-
-## Verify — in a browser, on computed values
-
-Compile, static analysis and `test` all pass while the app still renders Lumo, so they
-prove nothing here. Start the app and check:
+## Anonymous checks — on the login view
 
 ```js
 // 1. Aura tokens must resolve. Empty string = Aura CSS is not loaded at all.
@@ -311,15 +275,11 @@ window.Vaadin.featureFlags.themeComponentStyles          // must be false
 document.adoptedStyleSheets
   .map(s => [...s.cssRules].map(r => r.cssText).join('')).join('')
   .match(/--lumo-[a-z-]+\s*:/)                           // must be null
-
-// 4. Every utility class you ported in Step 6 must still resolve. A class that
-//    matches no rule is invisible in the DOM — check the computed property.
-getComputedStyle(document.querySelector('.p-m')).padding   // not '0px'
 ```
 
 **The component test is the main check**: tokens can resolve while components still render
-Lumo. Compare with the reference Aura project: a text field's `[part="input-field"]` must have
-a real border width and Aura's radius, not `0px` and Lumo's smaller radius. Read both values
+Lumo. Compare with the reference project: a text field's `[part="input-field"]` must have a
+real border width and Aura's radius, not `0px` and Lumo's smaller radius. Read both values
 from the reference project; do not hard-code numbers, they are theme CSS and can change between
 releases. If tokens resolve but components still look like Lumo, Step 4 was skipped.
 
@@ -329,31 +289,22 @@ component-detection marker, a single `:root::before` rule whose `transition` lis
 `--_lumo-vaadin-*-inject` properties; it declares no `--lumo-*` properties, and its token list
 changes as you navigate, so do not recognise it by length either.
 
-### The login view is not enough
+## Logged-in checks
 
-Everything after login needs an authenticated session, and an agent must not type passwords
-into the form. The Step 7 `jmix-main-view-app-layout` class, the edit most likely to fail
-silently, can be verified only on MainView.
+- Re-run check 3 on each page you open: its token list differs per page.
+- Every utility class you ported in Step 6 must still resolve. A class that matches no rule is
+  invisible in the DOM, so check the computed property where the class is used:
 
-Run checks 1-3 and the component test on the login view yourself: they cover token resolution,
-stylesheet order and component borders. Then ask the user to log in, and check the header:
+  ```js
+  getComputedStyle(document.querySelector('.p-m')).padding   // not '0px'
+  ```
 
-```js
-const h = getComputedStyle(document.querySelector('.jmix-main-view-header'));
-[h.borderBottomWidth, h.borderStartStartRadius]   // real values, not ['0px','0px']
-document.querySelector('vaadin-app-layout').classList.contains('jmix-main-view-app-layout')
-```
-
-`0px` / `0px` means the class is missing and every header rule does nothing. While logged in,
-also go through the list views and check for an error overlay, a raw `msg://` caption, and a
-clean server log; re-run check 3 there, since its token list differs per page.
+- Go through the list views: no error overlay, no raw `msg://` caption, a clean server log.
 
 ## Forbidden
 
 - Reading a remaining `lumoImports` as proof that the platform upgrade did not run.
-- Searching the filesystem for a reference Aura project instead of asking the user.
-- Copying a reference project whose `<app>.css` is no longer the untouched default.
-- Hand-writing the Aura view CSS instead of copying the generated scaffold.
+- Hand-writing the Aura view CSS instead of copying the reference project's theme folder.
 - Putting the Aura theme under `src/main/frontend/themes/`.
 - `"parent": "jmix-aura"` in `theme.json`, or `Aura` / `JmixAura` as a `@Theme(themeClass=…)`.
 - Loading your own stylesheet before `Aura.STYLESHEET` and `JmixAura.STYLESHEET`.
@@ -378,13 +329,8 @@ clean server log; re-run check 3 there, since its token list differs per page.
 - Relying on `contrast` on a button, or on the removed `always-float-label`, `contained`,
   `outlined` variants.
 - Leaving `LUMO_` constants in Java.
-- Leaving a bare `<appLayout>` without `classNames="jmix-main-view-app-layout"`.
-- Calling the migration done on a green compile or `test`; neither renders a page.
 - Hard-coding border and radius numbers in the component test instead of reading them from the
   reference project.
 - Treating `_lumo-vaadin` in `adoptedStyleSheets` as proof the migration failed, or trying to
   recognise that rule by length.
 - Running check 3 only on the login view instead of on each page after login.
-- Typing passwords into the login form.
-- Calling the migration verified from the login view alone; the MainView header rules are
-  untested until someone logs in.
