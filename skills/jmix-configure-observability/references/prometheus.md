@@ -14,7 +14,9 @@ management.metrics.tags.application=${spring.application.name}
 ```
 
 The Jmix Grafana dashboards filter by the `application` tag
-(https://github.com/jmix-framework/jmix-grafana-dashboards, "Jmix 3 Monitoring").
+(https://github.com/jmix-framework/jmix-grafana-dashboards, "Jmix 3 Monitoring"). A generated
+Jmix project has no `spring.application.name`: set it, or every series gets the literal
+label `application="${spring.application.name}"`.
 
 The Flow UI security chain covers every URL, so an anonymous `/actuator/prometheus`
 request is redirected to the login page (Prometheus reports `unsupported Content-Type
@@ -37,10 +39,6 @@ An actuator chain that authenticates must require a dedicated monitoring role, f
 `.hasRole(MonitoringRole.CODE)`. `authenticated()` alone lets in every application user:
 the chain also accepts the Flow UI session. `hasRole` takes the role code: Jmix grants a
 resource role as the authority `ROLE_<code>`.
-
-Never raise `heapdump` access above its default `none`: do not set
-`management.endpoint.heapdump.access` or `management.endpoints.access.default` to
-`read-only` or `unrestricted`.
 
 ## Scrape job
 
@@ -68,7 +66,7 @@ docker run --rm --entrypoint cat grafana/otel-lgtm /otel-lgtm/prometheus.yaml > 
 Check:
 
 1. `curl -s localhost:8080/actuator/prometheus | grep -E 'jmix_ui_views_seconds_count|jmix_data_load'`
-   lists series with `view_id`, `lifecycle_name` and `application` labels.
-2. No `view=` / `lifeCycle=` labels: otherwise the legacy schema is still on.
-3. After opening a view, `curl -s -G localhost:9090/api/v1/query_exemplars --data-urlencode 'query=jmix_ui_views_seconds_count' --data-urlencode "start=$(( $(date +%s) - 900 ))"`
+   lists series with `view_id`, `lifecycle_name` and `application` labels. `view=` /
+   `lifeCycle=` labels mean the legacy schema is still on.
+2. After opening a view, `curl -s -G localhost:9090/api/v1/query_exemplars --data-urlencode 'query=jmix_ui_views_seconds_count' --data-urlencode "start=$(( $(date +%s) - 900 ))"`
    returns series with `trace_id`. Empty: check that the target is up (`/api/v1/targets`) and `scrape_protocols`.

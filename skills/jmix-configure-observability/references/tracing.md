@@ -16,8 +16,9 @@ management.tracing.sampling.probability=1.0
 
 - The trace continues into another service only through a client built from the injected
   `RestClient.Builder` / `RestTemplateBuilder`. `RestClient.create()` and
-  `new RestTemplate()` drop the `traceparent` header.
-- `jpql.parameters` and `jmix.user.username` are personal data in the trace store.
+  `new RestTemplate()` drop the `traceparent` header. In Spring Boot 4 the builder beans
+  come from `implementation 'org.springframework.boot:spring-boot-starter-restclient'`,
+  which a Jmix project does not have.
 
 Check (set `management.tracing.sampling.probability=1.0` for the check, or most requests
 leave no trace):

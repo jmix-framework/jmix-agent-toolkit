@@ -15,9 +15,5 @@ public void confirmOrder(Order order) {
 }
 ```
 
-- `DataManager` and HTTP spans inside `observe()` become child spans; an exception is
-  recorded in the span and in the `error` tag of the timer.
-- For a plain counter without a span, register it through `MeterRegistry`.
-
 Check: in the trace backend, the observation shows up under its `contextualName`:
 `{ name = "confirm order" }`.

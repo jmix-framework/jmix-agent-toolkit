@@ -9,21 +9,18 @@ Use this skill when an entity attribute has a fixed set of values.
 
 ## Steps
 
-1. Look for an existing enum convention in the project first, and match it instead of introducing a second scheme:
+1. Look for the project's enum convention first, and match it instead of introducing a second scheme:
 
    ```bash
-   grep -rn "implements .*EnumClass" src/main/java --include='*.java' | head
+   grep -rn "extends EnumClass\|implements .*EnumClass" src/main/java
    ```
 
-   If the project's enums implement a shared base interface, read **When the project's enums implement a shared base interface** below.
-2. Create the enum in the `entity` package.
-3. Implement `io.jmix.core.metamodel.datatype.EnumClass<T>`.
-4. Use stable database ids, not display labels.
-5. Add a typed `fromId()` method annotated with `@Nullable` from `org.jspecify.annotations`.
-6. Store the enum id type in the entity field.
-7. Add getter/setter conversion in the entity.
-8. Add a Liquibase column that matches the id type.
-9. Add enum message keys in all locale files. See `jmix-add-i18n-keys` for the `<package>/<EnumClass>.<CONSTANT>` key shape (e.g. `com.company.app.entity/TransactionType.INCOME`), not an all-dots `FQCN.CONSTANT` form.
+   A hit like `interface AppEnum extends EnumClass<String>` is a shared base interface, and the project's enums implement it instead of `EnumClass`: read **When the project's enums implement a shared base interface** below.
+2. Create the enum in the `entity` package, implementing `io.jmix.core.metamodel.datatype.EnumClass<T>`, where `T` is the id type (`String` or `Integer`).
+3. Give each constant a hardcoded stable id, never a display label, `ordinal()` or `name()` (unless the base interface already uses `name()`). Add a typed `fromId()` annotated with `@Nullable` from `org.jspecify.annotations`.
+4. In the entity, declare the field with the id type, and convert in the getter and setter.
+5. Add a Liquibase column of the id type: `varchar` for `String`, `int` for `Integer`.
+6. Add a message key for every constant in all locale files, in the form `<package>/<EnumClass>.<CONSTANT>` (e.g. `com.company.app.entity/TransactionType.INCOME`). See `jmix-add-i18n-keys`.
 
 ## Enum Template
 
@@ -75,29 +72,16 @@ public void setType(TransactionType type) {
 }
 ```
 
-## Stable-id type-chain
-
-- Keep one id type across `EnumClass<T>`, `getId()`/`fromId()`, the entity field, and the Liquibase column (e.g. all `String`/`VARCHAR`). A mismatch compiles but silently corrupts load and save.
-- Each literal id is a hardcoded stable value, never a display label or `ordinal()`/`name()`. Exception: the project's base interface already returns `name()`; read **When the project's enums implement a shared base interface** below.
-- In a view, bind an enum attribute with `<comboBox>` (its `Range` is an enumeration), not `entityComboBox`, which is for entity associations.
-
 ## Forbidden
 
-- `io.jmix.core.EnumClass`.
-- Raw `EnumClass` without a type parameter.
-- Storing display labels as ids.
-- `ordinal()` persistence, or introducing `.name()` ids into a project that has no enum id convention yet (an established project-wide convention is matched; see **When the project's enums implement a shared base interface**).
-- Different id types across `EnumClass<T>`, `getId()`/`fromId()`, the entity field and the Liquibase column.
-- Persisting a second field of the enum instead of the stable id.
-- Declaring the entity field with the enum type instead of the id type.
-- `@Nullable` on `fromId()` from a package other than `org.jspecify.annotations`.
-- Missing enum message keys, or keys in the all-dots `FQCN.CONSTANT` form.
-- `entityComboBox` for an enum attribute.
+- The entity field declared with the enum type (`@Enumerated`): the column stores `name()` or `ordinal()`, not the id, and a query with the enum as a parameter throws `IllegalArgumentException: You have attempted to set a value of type class java.lang.String for parameter ...` (Jmix passes the id, the mapping expects the enum). Declare the field with the id type.
+- Different id types across `EnumClass<T>`, `getId()`/`fromId()`, the entity field and the Liquibase column (e.g. `EnumClass<Integer>` over a `varchar` column): HSQLDB tests pass, but on PostgreSQL every query filtering by the enum fails with `operator does not exist: character varying = integer`. Use one id type throughout.
+- Message keys missing, or in the all-dots `FQCN.CONSTANT` form: the UI shows the raw `TransactionType.INCOME`. Use `<package>/<EnumClass>.<CONSTANT>` in every locale file.
 
 ## Special cases
 
 ### When the project's enums implement a shared base interface
 
-Many codebases have a shared base interface that every enum implements, often with a default `getId()`. Match it instead of introducing a second id scheme.
+Many codebases have a shared base interface that every enum implements, often with a default `getId()`. Implement that interface, not `EnumClass` directly, and follow its id scheme.
 
-If its `getId()` returns `name()`, match that too. The `.name()` prohibition (in **Stable-id type-chain** and **Forbidden** above) is about not introducing that scheme into a project that has no id convention yet. It is not a reason to make one new enum the only member of the family with a different id scheme.
+If its `getId()` returns `name()`, match that too. The `name()` ban in step 3 is about not introducing that scheme into a project that has no id convention yet. It is not a reason to make one new enum the only member of the family with a different id scheme.

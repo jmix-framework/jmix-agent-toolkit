@@ -8,38 +8,42 @@ description: Create or update Jmix resource and row-level roles and role assignm
 Use this skill when adding or changing Jmix security access.
 
 Resource roles are additive, with no deny policy: if any assigned resource role
-grants access, the user has it. A role interface may `extend` several role
-interfaces of the same kind to combine their policies; one role cannot mix
-`@ResourceRole` and `@RowLevelRole`.
+grants access, the user has it. Narrow access by granting less, or with a
+row-level role.
 
 ## Steps
 
-1. List every entity the role must access.
+1. List every entity the role touches, including the ones it only reads (for
+   example the targets of reference fields in its forms).
 2. For each entity, re-read the requirement and choose the `@EntityPolicy`
    actions from its exact wording (**Requirement wording → policy actions**).
-   - If the wording forbids updating or deleting the entity ("immutable",
-     "cannot be updated", "cannot be deleted", "create only"), first read `references/no-update-delete.md` in this skill's folder.
-   - If the requirement limits which rows a user sees or edits ("own records",
-     "only in status X", "own department"), first read `references/row-level.md` in this skill's folder.
-3. Add `@EntityAttributePolicy` for the fields the role must view or edit. Apply
+   If the requirement limits which rows a user sees or edits ("own records",
+   "only in status X", "own department"), first read `references/row-level.md`
+   in this skill's folder.
+3. Pair every `@EntityPolicy` with an `@EntityAttributePolicy`. Apply
    **CREATE implies MODIFY**.
 4. List in `@ViewPolicy` every view the role can open: list views, detail views,
-   and detail views opened only as dialogs. If an entity is a `composition`
-   property of another entity, first read `references/composition-child.md` in this skill's folder.
-5. Add `@MenuPolicy` for the views opened from the menu, using real item ids
-   from `menu.xml`, not group ids (**Menu policies**).
-6. Give every UI user `ui.loginToUi` (**Every UI user needs `ui.loginToUi`**).
-7. Do not grant broader actions than the workflow requires.
-8. If any service, listener, scheduled job, or custom controller runs under the
+   and detail views opened only as dialogs. The detail view of a `composition`
+   child opens as a dialog from the parent's detail view: list it in `@ViewPolicy`
+   of every role that can edit the parent, and keep it out of `@MenuPolicy`.
+5. Add `@MenuPolicy` for the views opened from the menu, using the item ids from
+   `menu.xml` (**Menu policies**). Views that are not menu entries (detail views,
+   dialogs) get no `@MenuPolicy`.
+6. For role assignments in seed changelogs, `ROLE_TYPE` (`RoleAssignmentRoleType`
+   in code) is `resource` for a resource role and `row_level` for a row-level
+   role. A wrong type is ignored without an error: a row-level role assigned as
+   `resource` restricts nothing.
+7. If any service, listener, scheduled job, or custom controller runs under the
    role's session and writes entities (including side effects on another entity
    when a record is saved), read **When code outside the UI saves entities for
    the role's users** below.
-9. Run **Self-check before finishing**.
 
 ## Role example: read and create only
 
 Take the actions from **Requirement wording → policy actions**, not from this
-example.
+example. All policy annotations go on methods of the role interface (they are
+`@Target(METHOD)`), never on a view controller, and name their arguments:
+`@ViewPolicy(viewIds = ...)`, `@MenuPolicy(menuIds = ...)` (there is no `value()`).
 
 ```java
 import io.jmix.security.model.EntityAttributePolicyAction;
@@ -56,7 +60,7 @@ public interface EmployeeRole {
 
     @EntityAttributePolicy(entityClass = OrderRequest.class,
             attributes = "*",
-            action = EntityAttributePolicyAction.MODIFY)
+            action = EntityAttributePolicyAction.MODIFY)   // MODIFY, not VIEW: the role creates
     @EntityPolicy(entityClass = OrderRequest.class,
             actions = {EntityPolicyAction.READ, EntityPolicyAction.CREATE})
     void orderRequestEntity();
@@ -83,48 +87,25 @@ public interface EmployeeRole {
 | "cannot be deleted"                             | do not include `DELETE`    |
 | "cannot be updated or deleted"                  | `READ`, `CREATE` only — even for managers |
 
-`list_read` is an open mode (read-only access), not a `readOnly` descriptor.
+`ALL` includes `UPDATE` and `DELETE`: never use it when either is forbidden.
 
 ## CREATE implies MODIFY
 
 If a role grants `EntityPolicyAction.CREATE` on an entity, its
 `@EntityAttributePolicy` for the editable fields must be
-`EntityAttributePolicyAction.MODIFY`, never `VIEW`.
+`EntityAttributePolicyAction.MODIFY`, never `VIEW`, in every role, even when the
+entity cannot be updated or deleted after creation (`READ` + `CREATE` only). An
+attribute with only `VIEW` cannot be modified, so a `CREATE + VIEW` user gets a
+create form whose fields are all read-only.
 
-- This holds even when the entity cannot be updated or deleted after creation
-  (`READ` + `CREATE` only).
-- Reason: an attribute with only a `VIEW` policy is modify-denied
-  (`EntityAttributeContext.canModify()` returns false). A `CREATE + VIEW` user can
-  persist a row but gets a create form whose fields are all read-only.
-- Apply it to every role. A frequent mistake: the manager role has `MODIFY`, but a
-  read/employee role that also has `CREATE` stays on `VIEW`. Both need `MODIFY`.
-- If some attributes must be read-only even at creation (for example generated
-  audit fields), leave them out of the `attributes` list or give that subset a
-  second `VIEW` policy — not a blanket `VIEW` on `*`.
-
-```java
-// CORRECT for a read-and-create-only entity:
-@EntityAttributePolicy(entityClass = <Entity>.class,
-        attributes = "*", action = EntityAttributePolicyAction.MODIFY)   // MODIFY, not VIEW
-@EntityPolicy(entityClass = <Entity>.class,
-        actions = { EntityPolicyAction.READ, EntityPolicyAction.CREATE })
-void entityPolicy();
-```
-
-## Every UI user needs `ui.loginToUi`
-
-The login view refuses a user without the specific policy `ui.loginToUi`, whatever
-else their roles grant. Give every UI user the project's `UiMinimalRole`
-(`ui-minimal`: `ui.loginToUi`, `MainView`, `LoginView`): the business role extends
-it, or the user gets a `ui-minimal` assignment, in seed changelogs too.
-An assignment's `ROLE_TYPE` (`RoleAssignmentRoleType` in code) is `resource` for a
-resource role and `row_level` for a row-level role. A wrong type is ignored
-without an error: a row-level role assigned as `resource` restricts nothing.
+If some attributes must stay read-only at creation (for example generated audit
+fields), leave them out of the `attributes` list or give that subset a second
+`VIEW` policy — not a blanket `VIEW` on `*`.
 
 ## Menu policies
 
-Menu groups are navigation containers. Read `menu.xml` and grant the item ids that
-open views; granting the enclosing `<menu id="...">` group id does not grant its
+Grant the `<item>` ids from `menu.xml`: an item's `id`, or its `view` when it has
+no `id`. Granting the enclosing `<menu id="...">` group id does not grant its
 items.
 
 ```xml
@@ -138,50 +119,30 @@ items.
 @MenuPolicy(menuIds = {"Customer.list", "orders"})
 ```
 
-Grant only `sales` only when the role intentionally controls the group itself and
-the project's security checks use that group id.
-
-## Self-check before finishing
-
-A clean compile is not "done": most role defects pass `compileJava` and show up
-only at render or in tests. Confirm each item with a concrete check, not by
-re-reading your own code:
-
-1. **CREATE ⇒ MODIFY.** In every role file, each entity granted
-   `EntityPolicyAction.CREATE` has `MODIFY`, not `VIEW`, on its editable attributes.
-2. **`@MenuPolicy` uses leaf ids** — the exact `<item>` ids/views in `menu.xml`.
-3. **Every reachable view has a `@ViewPolicy` entry**, including composition
-   dialog detail views opened from a parent grid without a menu item.
-4. **Every UI user holds `ui.loginToUi`** (`ui-minimal`), seed assignments
-   included.
-5. **No user holds two row-level roles narrowing the same entity** unless the
-   intersection is intended, including assignments of existing roles in seed
-   data.
-
-To assert a permission in Java at runtime, inject `AccessManager`, call
-`applyRegisteredConstraints(...)` on a context (for example
-`EntityOperationContext`), then check `isPermitted()`.
+To assert a permission in a test, inject `AccessManager`, call
+`applyRegisteredConstraints(...)` on a context, then read it: `CrudEntityContext`
+(`isCreatePermitted()`, `isUpdatePermitted()`, ...), `EntityAttributeContext`
+(`canModify()`), `UiShowViewContext` (`isPermitted()`).
+A `@UiTest` that navigates to a view as the role's user does not check view
+policies, so assert them this way.
 
 ## Forbidden
 
-- `EntityPolicyAction.ALL` when update/delete are not required.
-- Any action broader than the workflow needs.
-- `UPDATE` for an entity described as "immutable" or "cannot be updated";
-  `UPDATE` or `DELETE` for one described as "cannot be updated or deleted" or
-  "create only", even in the manager role.
-- A role that grants entity actions with no `@EntityAttributePolicy`.
 - `CREATE` with a `VIEW` attribute policy (or no `MODIFY`) on editable fields, in
-  any role.
-- A blanket `VIEW` on `*` to keep a few attributes read-only at creation.
-- A UI user without `ui.loginToUi` (`ui-minimal`), seed assignments included.
-- View policies only for list views while create/edit dialogs use detail views.
-- Menu policy for a parent group when the user needs access to concrete menu items.
-- Menu policy for views that are not menu entries.
-- `@ResourceRole` and `@RowLevelRole` in one role.
-- Counting a clean compile as a finished role.
+  any role: the create form opens with every field read-only. Use `MODIFY`.
+- `UPDATE` for an entity described as "immutable" or "cannot be updated";
+  `UPDATE` or `DELETE` (or `ALL`) for one described as "cannot be updated or
+  deleted" or "create only", even in the manager role.
+- View policies only for list views while create/edit or composition dialogs use
+  detail views: the role compiles, and opening the detail view fails (a dialog
+  throws `AccessDeniedException` when the user clicks "+" or "Edit"). List every
+  detail view id.
+- A menu policy for the parent `<menu>` group when the user needs its items: the
+  items stay hidden. Grant the item ids.
+- A seed role assignment with the wrong `ROLE_TYPE`: ignored without an error.
 - Two row-level roles narrowing the same entity on one user, unless the
   intersection is intended (seed assignments included): row-level policies are
-  joined with AND.
+  joined with AND (`references/row-level.md`).
 
 ## Special cases
 
