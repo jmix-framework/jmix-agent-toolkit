@@ -1,6 +1,6 @@
 ---
 name: jmix-ide-static-analysis
-description: Gate 1. Use to check every Java file or view descriptor you created or changed — with an IDE inspection when one is connected, otherwise with compileJava and mechanical descriptor checks.
+description: Gate 1. Use to check every Java file or view descriptor you created or changed — with an IDE inspection when one is connected, otherwise with compileJava and mechanical descriptor checks, and check the whole project with Jmix Lint when the project uses it.
 ---
 
 # Static analysis (Gate 1)
@@ -17,7 +17,7 @@ Every file you created or edited passes a static check before you move on.
    check: run it per file on every `.java` and especially every `*-view.xml`
    you touched. First read `references/ide-inspection.md` in this skill's
    folder. If not, or it turns out to be unavailable, compile (step 2) is your
-   check for `.java`. Run steps 2 and 3 in both cases.
+   check for `.java`. Run steps 2, 3 and 5 in both cases.
 2. **Compile.** Run it in every case: it is cheap and is the precondition for
    Gate 2.
    ```bash
@@ -35,12 +35,23 @@ Every file you created or edited passes a static check before you move on.
    inspection that works can still miss unknown components and bad
    attributes.
 4. **Run the per-file loop** (below) on every file.
-5. **Report each file.** In your completion report, give each file you
+5. **Run Jmix Lint** if the project uses it (you recorded its baseline before
+   your first edit, as the `jmix` skill says). First read
+   `references/jmix-lint.md` in this skill's folder. It checks the whole
+   project at once: run it here, after the per-file loop, not per file and not
+   while you write. Every finding it prints is new since your baseline, so
+   your change caused it, also in a file you did not touch. Fix each one and
+   run it again until it passes. If you change a file to fix a finding, run the
+   per-file check on that file again.
+6. **Report each file.** In your completion report, give each file you
    created or changed its inspection result, or the reason the inspection could
    not run (quote the error). List the compile-only files and re-inspect them
    the next time a session has the inspection. A green compile misses
    every Jmix semantic finding (unresolved `msg://` keys, invalid property
-   paths, missing data containers, unfetched attributes).
+   paths, missing data containers, unfetched attributes). If the project uses
+   Jmix Lint, add one line for the whole project: the command you ran, its
+   summary line, each finding you fixed, and each finding you left with your
+   evidence that it is a false positive.
 
 To verify a symbol before you type an unfamiliar API, see
 `jmix-verify-api-symbol` — the cheapest and earliest defense against
@@ -110,7 +121,8 @@ local variable", first read `references/unused-findings.md` in this skill's fold
 - Changing the original descriptor for a `msg://` probe, or leaving the probe
   copy behind.
 - Treating a clean `compileJava` as proof about any `.xml`.
-- Skipping the mechanical checks, even when an inspection is connected.
+- Skipping the mechanical checks, even when an inspection is connected or
+  Jmix Lint passes.
 - Checking a sample of files instead of every file, or a completion report
   without a result per file.
 - Discarding the result of `DataManager.save(entity)` — use
@@ -124,3 +136,15 @@ local variable", first read `references/unused-findings.md` in this skill's fold
   `:component_*`) nor guarded.
 - `itemsQuery` without `:searchString`; a raw Vaadin `Dialog` in a Jmix view.
 - Changing code because of a finding listed in `references/unused-findings.md` in this skill's folder, or one that grep, the framework source, or a passing test contradicts.
+- Running `jmixLintBaseline` or `jmixLintBaselineAll` without
+  `-PjmixLint.baseline=build/agent-lint-baseline.json`: it overwrites the
+  project's own baseline and hides your findings in it.
+- Recording your baseline again after your first edit, whatever a Jmix Lint
+  message suggests.
+- Making Jmix Lint pass without fixing the code: a `//noinspection`,
+  `@SuppressWarnings` or `<!--suppress -->` marker for a Jmix rule,
+  `disabledRules` or another change to `jmixLint { }`, an edit of a baseline
+  file, or `-PjmixLint.ignoreFailures=true`.
+- Calling Gate 1 passed when Jmix Lint was not run in a project that uses it,
+  or when its last run failed on a finding you did not report as a false
+  positive with evidence.
