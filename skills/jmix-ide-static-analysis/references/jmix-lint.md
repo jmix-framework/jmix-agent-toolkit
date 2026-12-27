@@ -62,7 +62,8 @@ Each finding is one line, often with a hint under it:
   and `hint`.
 - The summary line, such as `Jmix Lint: 67 rules, 0 errors, 2 warnings, 0
   infos, 191 in baseline. Report: ...`, counts the new findings. `in baseline`
-  counts those that were there before you: they are not yours to fix.
+  counts those that were there before you: they are not yours to fix, unless
+  the task is to fix them (see **When the task is to fix existing findings**).
 - `Jmix Lint rule <id> failed`: the rule crashed. It is not a finding in your
   code: quote it in your report and go on.
 - `N finding(s) of the baseline ... are no longer found. Run jmixLintBaseline
@@ -75,6 +76,29 @@ A finding that grep, the framework source, or a passing test contradicts is a
 false positive: leave the code, do not suppress it, and report it with that
 evidence. When the IDE inspection is connected too, its finding and Jmix
 Lint's with the same rule ID are one problem.
+
+## When the task is to fix existing findings
+
+The commands above hide the findings such a task is about: they pass while
+some of them remain. Leave out your baseline, for the first list and for the
+last run:
+
+```bash
+./gradlew --no-daemon jmixLint -PjmixLint.maxPrintedFindings=0 -PjmixLint.failOnSeverity=WARNING -PjmixLint.ignoreFailures=false
+```
+
+(`jmixLintAll` from the root directory in a project with several modules.)
+
+- `-PjmixLint.maxPrintedFindings=0` prints every finding; the default stops
+  at 50.
+- If the task includes `INFO` findings, use `-PjmixLint.failOnSeverity=INFO`:
+  with `WARNING` the run passes while they remain.
+- If the summary line still counts findings `in baseline`, the project's own
+  baseline (`jmix-lint-baseline.json` by default) hides them. Tell the user
+  how many there are and ask whether they belong to the task.
+- The task is done when this run passes, not the one with your baseline. It
+  also shows any finding your fixes added. A finding you leave as a false
+  positive keeps it failing: report it with your evidence.
 
 ## Without your baseline
 
