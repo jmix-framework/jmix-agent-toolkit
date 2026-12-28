@@ -72,8 +72,10 @@ rg -n -C 3 "Failed to load driver class|Caused by" build/test-results/test/*.xml
   (`OrderDetailView cannot be cast to OrderDetailView`, "to be an instance of X
   but was instance of X"). IDE hot deploy left descriptors or classes in
   `.jmix/conf/`; Jmix loads them before the classpath, in tests too, and
-  `test` does not remove the directory. Delete `.jmix/conf/` and run again
-  (see **Forbidden** for when you may not).
+  `test` does not remove the directory. Delete `.jmix/conf/` and run again.
+  When you may not delete it (see **Forbidden**), leave it as it is and run the
+  tests with an empty directory instead:
+  `JMIX_CORE_CONF_DIR=<empty temp dir> ./gradlew --no-daemon test`.
 - **`NoSuchViewException` in every UI test**: `menu.xml` names a view id that
   is not registered. Check the `@ViewController` id, and that the class's
   `package` line matches its directory under the application's package.
